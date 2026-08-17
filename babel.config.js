@@ -3,7 +3,6 @@ module.exports = function (api) {
   return {
     presets: ["babel-preset-expo"],
     plugins: [
-      // react-native-reanimated plugin HER ZAMAN listenin en sonunda olmalı
       "react-native-reanimated/plugin",
     ],
   };
