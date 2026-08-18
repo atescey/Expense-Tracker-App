@@ -1,22 +1,22 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { useTransactionStore } from '../../store/useTransactionStore';
+import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
+import { useCurrencyStore } from '../../store/useCurrencyStore';
 import { SUPPORTED_CURRENCIES } from '../../constants/categories';
 import { useColors } from '../../theme/useColors';
 
 export const CurrencyPicker = ({ style }) => {
-  const { currentCurrency, setCurrency } = useTransactionStore();
+  const { displayCurrency, setDisplayCurrency, isLoadingRates } = useCurrencyStore();
   const colors = useColors();
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surfaceMuted }, style]}>
       {SUPPORTED_CURRENCIES.map((curr) => {
-        const isSelected = currentCurrency === curr.code;
+        const isSelected = displayCurrency === curr.code;
         return (
           <TouchableOpacity
             key={curr.code}
             activeOpacity={0.8}
-            onPress={() => setCurrency(curr.code)}
+            onPress={() => setDisplayCurrency(curr.code)}
             style={[
               styles.button,
               isSelected && [
@@ -32,11 +32,15 @@ export const CurrencyPicker = ({ style }) => {
                 isSelected && styles.activeButtonText,
               ]}
             >
-              {curr.code} ({curr.symbol})
+              {curr.code}
             </Text>
           </TouchableOpacity>
         );
       })}
+
+      {isLoadingRates ? (
+        <ActivityIndicator size="small" color={colors.primary} style={{ marginLeft: 6 }} />
+      ) : null}
     </View>
   );
 };
@@ -44,6 +48,7 @@ export const CurrencyPicker = ({ style }) => {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: 14,
     padding: 3,
     alignSelf: 'flex-start',

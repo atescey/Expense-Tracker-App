@@ -8,10 +8,18 @@ export const createTables = `
     monthly_limit REAL DEFAULT 0
   );
 
+  CREATE TABLE IF NOT EXISTS currency_rates (
+    pair TEXT PRIMARY KEY,
+    rate REAL NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS transactions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     amount REAL NOT NULL,
     currency TEXT NOT NULL DEFAULT 'TRY',
+    amount_in_base_currency REAL,
+    exchange_rate REAL DEFAULT 1.0,
     type TEXT NOT NULL, -- 'income' veya 'expense'
     category_id INTEGER,
     date TEXT NOT NULL,

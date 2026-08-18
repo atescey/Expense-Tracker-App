@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Expense Tracker",
-    "slug": "expense-tracker",
+    "name": "FinanceFlow",
+    "slug": "finance-flow",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icons/icon.png",
@@ -9,31 +9,30 @@
     "splash": {
       "image": "./assets/images/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0F1115"
+      "backgroundColor": "#010363"
     },
     "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.yourcompany.expensetracker"
+      "bundleIdentifier": "com.financeflow.app"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icons/adaptive-icon.png",
-        "backgroundColor": "#0F1115"
+        "backgroundColor": "#010363"
       },
-      "package": "com.yourcompany.expensetracker"
+      "package": "com.financeflow.app"
     },
     "web": {
       "favicon": "./assets/icons/favicon.png"
     },
     "plugins": [
-      "expo-sqlite",
       "expo-local-authentication",
       [
         "expo-notifications",
         {
           "icon": "./assets/icons/notification-icon.png",
-          "color": "#5B6EE1"
+          "color": "#010363"
         }
       ]
     ]

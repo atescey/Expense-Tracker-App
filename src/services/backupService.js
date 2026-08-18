@@ -45,26 +45,39 @@ export async function importBackup() {
   const db = await getDatabase();
 
   await db.withTransactionAsync(async () => {
-    for (const cat of backupData.categories) {
-      await db.runAsync(
-        `INSERT OR REPLACE INTO categories (id, name, icon, color, type, monthly_limit, is_custom, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [cat.id, cat.name, cat.icon, cat.color, cat.type, cat.monthly_limit, cat.is_custom, cat.created_at]
-      );
+    if (Array.isArray(backupData.categories)) {
+      for (const cat of backupData.categories) {
+        await db.runAsync(
+          `INSERT OR REPLACE INTO categories (id, name, icon, color, type, monthly_limit)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [cat.id, cat.name, cat.icon, cat.color, cat.type, cat.monthly_limit || 0]
+        );
+      }
     }
-    for (const tx of backupData.transactions) {
-      await db.runAsync(
-        `INSERT OR REPLACE INTO transactions
-         (id, type, amount, currency, amount_in_base_currency, exchange_rate, category_id, note, payment_method, date, is_recurring, recurring_interval, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          tx.id, tx.type, tx.amount, tx.currency, tx.amount_in_base_currency, tx.exchange_rate,
-          tx.category_id, tx.note, tx.payment_method, tx.date, tx.is_recurring, tx.recurring_interval,
-          tx.created_at, tx.updated_at,
-        ]
-      );
+
+    if (Array.isArray(backupData.transactions)) {
+      for (const tx of backupData.transactions) {
+        const baseAmount = tx.amount_in_base_currency ?? tx.amount;
+        const rate = tx.exchange_rate ?? 1.0;
+        await db.runAsync(
+          `INSERT OR REPLACE INTO transactions
+           (id, amount, currency, amount_in_base_currency, exchange_rate, type, category_id, date, note)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            tx.id,
+            tx.amount,
+            tx.currency || 'TRY',
+            baseAmount,
+            rate,
+            tx.type,
+            tx.category_id,
+            tx.date,
+            tx.note || '',
+          ]
+        );
+      }
     }
   });
 
-  return { success: true, count: backupData.transactions.length };
+  return { success: true, count: backupData.transactions ? backupData.transactions.length : 0 };
 }

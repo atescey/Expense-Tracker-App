@@ -21,8 +21,8 @@ export const ScreenHeader = ({
             <Ionicons name="chevron-back" size={24} color={colors.textPrimary} />
           </TouchableOpacity>
         ) : variant === 'brand' ? (
-          <View style={[styles.logoBadge, { backgroundColor: colors.primaryMuted }]}>
-            <Ionicons name="wallet-outline" size={20} color={colors.primary} />
+          <View style={[styles.logoBadge, { backgroundColor: colors.primary }]}>
+            <Ionicons name="wallet" size={22} color={colors.income} />
           </View>
         ) : null}
 
@@ -52,11 +52,16 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   logoBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   backButton: {
     padding: 4,

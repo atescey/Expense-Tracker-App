@@ -1,16 +1,18 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Switch } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Switch, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemeStore } from '../../store/useThemeStore';
-import { useTransactionStore } from '../../store/useTransactionStore';
+import { useCurrencyStore } from '../../store/useCurrencyStore';
+import { SUPPORTED_CURRENCIES } from '../../constants/categories';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { Card } from '../../components/common/Card';
 import { useColors } from '../../theme/useColors';
 
 export default function SettingsScreen({ navigation }) {
   const colors = useColors();
-  const { isDark, mode, setMode } = useThemeStore();
-  const { currentCurrency } = useTransactionStore();
+  const { isDark, setMode } = useThemeStore();
+  const { displayCurrency, setDisplayCurrency } = useCurrencyStore();
+  const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
 
   const handleToggleDark = (value) => {
     setMode(value ? 'dark' : 'light');
@@ -37,13 +39,17 @@ export default function SettingsScreen({ navigation }) {
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-          <TouchableOpacity activeOpacity={0.7} style={styles.settingRow}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => setCurrencyModalVisible(true)}
+            style={styles.settingRow}
+          >
             <View style={[styles.iconCircle, { backgroundColor: colors.primaryMuted }]}>
               <Ionicons name="cash-outline" size={20} color={colors.primary} />
             </View>
             <View style={styles.rowContent}>
-              <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>Para Birimi</Text>
-              <Text style={[styles.rowSub, { color: colors.textSecondary }]}>Aktif: {currentCurrency}</Text>
+              <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>Varsayılan Para Birimi</Text>
+              <Text style={[styles.rowSub, { color: colors.textSecondary }]}>Aktif: {displayCurrency}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
@@ -131,6 +137,64 @@ export default function SettingsScreen({ navigation }) {
           </TouchableOpacity>
         </Card>
       </ScrollView>
+
+      {/* Currency Selection Modal */}
+      <Modal
+        visible={currencyModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setCurrencyModalVisible(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setCurrencyModalVisible(false)}
+          style={styles.modalOverlay}
+        >
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+            <View style={styles.dragHandle} />
+            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+              Varsayılan Para Birimi Seçin
+            </Text>
+
+            {SUPPORTED_CURRENCIES.map((item) => {
+              const isSelected = displayCurrency === item.code;
+              return (
+                <TouchableOpacity
+                  key={item.code}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    setDisplayCurrency(item.code);
+                    setCurrencyModalVisible(false);
+                  }}
+                  style={[
+                    styles.currencyRow,
+                    isSelected && { backgroundColor: colors.surfaceMuted },
+                  ]}
+                >
+                  <View style={[styles.currencySymbolBadge, { backgroundColor: colors.primaryMuted }]}>
+                    <Text style={[styles.currencyBadgeText, { color: colors.primary }]}>
+                      {item.symbol}
+                    </Text>
+                  </View>
+
+                  <View style={styles.currencyRowText}>
+                    <Text style={[styles.currencyCodeText, { color: colors.textPrimary }]}>
+                      {item.code}
+                    </Text>
+                    <Text style={[styles.currencyNameText, { color: colors.textSecondary }]}>
+                      {item.name}
+                    </Text>
+                  </View>
+
+                  {isSelected ? (
+                    <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -184,5 +248,58 @@ const styles = StyleSheet.create({
     height: 1,
     marginLeft: 68,
     marginRight: 14,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalContent: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+  },
+  dragHandle: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#CCCCCC',
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    marginBottom: 16,
+  },
+  currencyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 16,
+    marginBottom: 8,
+  },
+  currencySymbolBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  currencyBadgeText: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  currencyRowText: {
+    flex: 1,
+  },
+  currencyCodeText: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  currencyNameText: {
+    fontSize: 13,
+    marginTop: 2,
   },
 });

@@ -13,30 +13,35 @@ import { useColors } from '../../theme/useColors';
 
 export default function StatisticsScreen({ navigation }) {
   const colors = useColors();
-  const { transactions, currentCurrency } = useTransactionStore();
+  const { transactions } = useTransactionStore();
   const [periodIndex, setPeriodIndex] = useState(1); // 0: Hafta, 1: Ay, 2: Yıl
 
+  // Filter expenses and use base currency TRY amounts (amount_in_base_currency)
   const expenseTransactions = transactions.filter((t) => t.type === 'expense');
-  const totalExpense = expenseTransactions.reduce((acc, t) => acc + (t.amount || 0), 0);
+  const totalExpenseTRY = expenseTransactions.reduce(
+    (acc, t) => acc + (t.amount_in_base_currency ?? t.amount ?? 0),
+    0
+  );
 
-  // Group by category for Gauge Chart & Category list
+  // Group by category using TRY base currency values
   const categoryMap = expenseTransactions.reduce((acc, t) => {
     const name = t.category_name || 'Diğer';
     const color = t.category_color || colors.primary;
     const icon = t.category_icon || 'cart-outline';
+    const baseAmt = t.amount_in_base_currency ?? t.amount ?? 0;
 
     if (!acc[name]) {
-      acc[name] = { name, color, icon, amount: 0 };
+      acc[name] = { name, color, icon, amountTRY: 0 };
     }
-    acc[name].amount += t.amount || 0;
+    acc[name].amountTRY += baseAmt;
     return acc;
   }, {});
 
-  const categoryList = Object.values(categoryMap).sort((a, b) => b.amount - a.amount);
+  const categoryList = Object.values(categoryMap).sort((a, b) => b.amountTRY - a.amountTRY);
 
   // Gauge segments
   const gaugeSegments = categoryList.slice(0, 4).map((cat) => ({
-    percentage: totalExpense > 0 ? (cat.amount / totalExpense) * 100 : 0,
+    percentage: totalExpenseTRY > 0 ? (cat.amountTRY / totalExpenseTRY) * 100 : 0,
     color: cat.color,
   }));
 
@@ -58,9 +63,11 @@ export default function StatisticsScreen({ navigation }) {
         {/* Toplam Harcama & Gauge Chart Card */}
         <Card style={styles.chartCard}>
           <View style={styles.chartCardHeader}>
-            <Text style={[styles.chartCardSub, { color: colors.textSecondary }]}>Toplam Harcama</Text>
+            <Text style={[styles.chartCardSub, { color: colors.textSecondary }]}>
+              Toplam Harcama (TRY Bazlı)
+            </Text>
             <Text style={[styles.chartCardTitle, { color: colors.textPrimary }]}>
-              {formatCurrency(totalExpense, currentCurrency)}
+              {formatCurrency(totalExpenseTRY, 'TRY')}
             </Text>
           </View>
 
@@ -71,7 +78,7 @@ export default function StatisticsScreen({ navigation }) {
               strokeWidth={16}
               percentage={75}
               centerLabel={periods[periodIndex]}
-              centerValue={formatCurrency(totalExpense, currentCurrency)}
+              centerValue={formatCurrency(totalExpenseTRY, 'TRY')}
               segments={gaugeSegments}
             />
           </View>
@@ -79,7 +86,7 @@ export default function StatisticsScreen({ navigation }) {
           {/* Gauge Legend Rows */}
           <View style={styles.legendList}>
             {categoryList.slice(0, 3).map((cat, idx) => {
-              const pct = totalExpense > 0 ? ((cat.amount / totalExpense) * 100).toFixed(1) : 0;
+              const pct = totalExpenseTRY > 0 ? ((cat.amountTRY / totalExpenseTRY) * 100).toFixed(1) : 0;
               return (
                 <View key={idx} style={styles.legendRow}>
                   <View style={styles.legendLeft}>
@@ -88,7 +95,7 @@ export default function StatisticsScreen({ navigation }) {
                   </View>
                   <Text style={[styles.legendPct, { color: colors.textSecondary }]}>%{pct}</Text>
                   <Text style={[styles.legendAmt, { color: colors.textPrimary }]}>
-                    {formatCurrency(cat.amount, currentCurrency)}
+                    {formatCurrency(cat.amountTRY, 'TRY')}
                   </Text>
                 </View>
               );
@@ -110,7 +117,7 @@ export default function StatisticsScreen({ navigation }) {
           </Text>
         ) : (
           categoryList.map((cat, idx) => {
-            const ratio = totalExpense > 0 ? cat.amount / totalExpense : 0;
+            const ratio = totalExpenseTRY > 0 ? cat.amountTRY / totalExpenseTRY : 0;
             return (
               <Card key={idx} style={styles.categoryCard}>
                 <View style={styles.categoryTopRow}>
@@ -119,7 +126,7 @@ export default function StatisticsScreen({ navigation }) {
                     <Text style={[styles.categoryName, { color: colors.textPrimary }]}>{cat.name}</Text>
                   </View>
                   <Text style={[styles.categoryAmount, { color: colors.textPrimary }]}>
-                    {formatCurrency(cat.amount, currentCurrency)}
+                    {formatCurrency(cat.amountTRY, 'TRY')}
                   </Text>
                 </View>
                 <ProgressBar progress={ratio} color={cat.color} height={6} style={styles.progressBar} />

@@ -1,7 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTransactionStore } from '../../store/useTransactionStore';
+import { useCurrencyStore } from '../../store/useCurrencyStore';
+import { getExchangeRate } from '../../services/currencyApi';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { CurrencyPicker } from '../../components/common/CurrencyPicker';
 import { TransactionRow } from '../../components/transactions/TransactionRow';
@@ -14,28 +16,80 @@ export default function DashboardScreen({ navigation }) {
     transactions,
     loadTransactions,
     loadCategories,
-    loadExchangeRates,
-    currentCurrency,
     isLoadingTransactions,
     deleteTransaction,
   } = useTransactionStore();
 
+  const {
+    displayCurrency,
+    setDisplayCurrency,
+    rates,
+    setRates,
+    isLoadingRates,
+    setLoadingRates,
+    initStore,
+  } = useCurrencyStore();
+
+  const [rateWarning, setRateWarning] = useState(null);
+
   useEffect(() => {
+    initStore();
     loadTransactions();
     loadCategories();
-    loadExchangeRates();
   }, []);
 
-  // Hesaplamalar
-  const totalIncome = transactions
+  // Fetch exchange rate whenever displayCurrency changes
+  useEffect(() => {
+    let isMounted = true;
+    async function updateRate() {
+      if (displayCurrency === 'TRY') {
+        setRateWarning(null);
+        setRates({ ...rates, TRY: 1.0 });
+        return;
+      }
+
+      setLoadingRates(true);
+      setRateWarning(null);
+
+      const res = await getExchangeRate('TRY', displayCurrency);
+      if (!isMounted) return;
+
+      setLoadingRates(false);
+
+      if (res.success && res.rate) {
+        setRates({ ...rates, [displayCurrency]: res.rate });
+        setRateWarning(null);
+      } else {
+        // Kur çekilemezse (offline ve cache yoksa) TRY'ye geri dön ve uyar
+        setRateWarning('Kur alınamadı, TRY gösteriliyor.');
+        setDisplayCurrency('TRY');
+      }
+    }
+
+    updateRate();
+    return () => {
+      isMounted = false;
+    };
+  }, [displayCurrency]);
+
+  // Current rate for displayCurrency
+  const activeRate = displayCurrency === 'TRY' ? 1.0 : (rates[displayCurrency] || 1.0);
+
+  // Calculate totals in Base Currency (TRY) using amount_in_base_currency
+  const totalIncomeTRY = transactions
     .filter((t) => t.type === 'income')
-    .reduce((acc, t) => acc + (t.amount || 0), 0);
+    .reduce((acc, t) => acc + (t.amount_in_base_currency ?? t.amount ?? 0), 0);
 
-  const totalExpense = transactions
+  const totalExpenseTRY = transactions
     .filter((t) => t.type === 'expense')
-    .reduce((acc, t) => acc + (t.amount || 0), 0);
+    .reduce((acc, t) => acc + (t.amount_in_base_currency ?? t.amount ?? 0), 0);
 
-  const balance = totalIncome - totalExpense;
+  const balanceTRY = totalIncomeTRY - totalExpenseTRY;
+
+  // Convert to display currency
+  const convertedBalance = balanceTRY * activeRate;
+  const convertedIncome = totalIncomeTRY * activeRate;
+  const convertedExpense = totalExpenseTRY * activeRate;
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -44,6 +98,13 @@ export default function DashboardScreen({ navigation }) {
         title="FinanceFlow"
         rightAction={<CurrencyPicker />}
       />
+
+      {rateWarning ? (
+        <View style={[styles.warningBanner, { backgroundColor: colors.expenseBg }]}>
+          <Ionicons name="warning-outline" size={16} color={colors.expense} />
+          <Text style={[styles.warningText, { color: colors.expense }]}>{rateWarning}</Text>
+        </View>
+      ) : null}
 
       <FlatList
         data={transactions.slice(0, 6)}
@@ -62,9 +123,11 @@ export default function DashboardScreen({ navigation }) {
             <View style={[styles.balanceCard, { backgroundColor: colors.primary }]}>
               <View style={styles.cardTopRow}>
                 <View>
-                  <Text style={styles.cardSubTitle}>Toplam Bakiye</Text>
+                  <Text style={styles.cardSubTitle}>
+                    Toplam Bakiye ({displayCurrency})
+                  </Text>
                   <Text style={styles.balanceAmount}>
-                    {formatCurrency(balance, currentCurrency)}
+                    {formatCurrency(convertedBalance, displayCurrency)}
                   </Text>
                 </View>
                 <View style={styles.cardChipBadge}>
@@ -81,7 +144,7 @@ export default function DashboardScreen({ navigation }) {
                     <Text style={styles.breakdownLabel}>Gelir</Text>
                   </View>
                   <Text style={[styles.breakdownValue, { color: '#1FAE7C' }]}>
-                    +{formatCurrency(totalIncome, currentCurrency)}
+                    +{formatCurrency(convertedIncome, displayCurrency)}
                   </Text>
                 </View>
 
@@ -95,13 +158,13 @@ export default function DashboardScreen({ navigation }) {
                     <Text style={styles.breakdownLabel}>Gider</Text>
                   </View>
                   <Text style={[styles.breakdownValue, { color: '#E5484D' }]}>
-                    -{formatCurrency(totalExpense, currentCurrency)}
+                    -{formatCurrency(convertedExpense, displayCurrency)}
                   </Text>
                 </View>
               </View>
             </View>
 
-            {/* Hızlı Kısayollar ve Son İşlemler Başlığı */}
+            {/* Son İşlemler Başlığı */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Son İşlemler</Text>
               <TouchableOpacity onPress={() => navigation.navigate('Transactions')}>
@@ -135,6 +198,20 @@ export default function DashboardScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  warningBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    marginHorizontal: 20,
+    borderRadius: 12,
+    gap: 8,
+    marginBottom: 4,
+  },
+  warningText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   listContent: {
     paddingHorizontal: 20,

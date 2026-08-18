@@ -21,6 +21,23 @@ export async function getDB() {
       const db = await SQLite.openDatabaseAsync("expense_tracker.db", undefined, dbDirectory);
       const sql = CREATE_TABLES_SQL || createTables;
       await db.execAsync(sql);
+
+      // Migrations for missing columns if table existed prior to schema update
+      try {
+        await db.execAsync(`
+          ALTER TABLE transactions ADD COLUMN amount_in_base_currency REAL;
+        `);
+      } catch (e) {
+        // Column already exists
+      }
+      try {
+        await db.execAsync(`
+          ALTER TABLE transactions ADD COLUMN exchange_rate REAL DEFAULT 1.0;
+        `);
+      } catch (e) {
+        // Column already exists
+      }
+
       await seedDefaultCategoriesIfEmpty(db);
 
       dbInstance = db;

@@ -1,12 +1,22 @@
 import { getDatabase } from '../database/db';
 
-export const insertTransaction = async ({ amount, currency = 'TRY', type, categoryId, date, note }) => {
+export const insertTransaction = async ({
+  amount,
+  currency = 'TRY',
+  amountInBaseCurrency,
+  exchangeRate = 1.0,
+  type,
+  categoryId,
+  date,
+  note,
+}) => {
   try {
     const db = await getDatabase();
+    const baseAmount = amountInBaseCurrency ?? amount;
     const result = await db.runAsync(
-      `INSERT INTO transactions (amount, currency, type, category_id, date, note)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [amount, currency, type, categoryId, date || new Date().toISOString(), note || '']
+      `INSERT INTO transactions (amount, currency, amount_in_base_currency, exchange_rate, type, category_id, date, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [amount, currency, baseAmount, exchangeRate, type, categoryId, date || new Date().toISOString(), note || '']
     );
     return { success: true, insertId: result.lastInsertRowId };
   } catch (error) {
@@ -24,7 +34,15 @@ export const fetchTransactionsFromDb = async () => {
       LEFT JOIN categories c ON t.category_id = c.id
       ORDER BY t.date DESC
     `);
-    return { success: true, data: allRows };
+
+    // Ensure amount_in_base_currency is populated for legacy records
+    const normalizedRows = allRows.map((r) => ({
+      ...r,
+      amount_in_base_currency: r.amount_in_base_currency ?? r.amount,
+      exchange_rate: r.exchange_rate ?? 1.0,
+    }));
+
+    return { success: true, data: normalizedRows };
   } catch (error) {
     console.error('İşlemler çekilirken hata oluştu:', error);
     return { success: false, data: [] };

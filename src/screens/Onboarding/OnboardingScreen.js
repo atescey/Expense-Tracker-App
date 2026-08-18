@@ -23,7 +23,7 @@ export default function OnboardingScreen({ navigation }) {
       <View style={styles.graphicContainer}>
         <View style={[styles.gradientBgCircle, { backgroundColor: colors.primaryMuted }]}>
           <View style={[styles.innerGraphicCircle, { backgroundColor: colors.primary }]}>
-            <Ionicons name="wallet-outline" size={72} color={colors.textOnPrimary} />
+            <Ionicons name="wallet" size={72} color={colors.income} />
           </View>
 
           {/* Floating abstract badges */}

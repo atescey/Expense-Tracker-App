@@ -10,7 +10,7 @@ export const lightColors = {
   textMuted: "#A0A3BD",
   textOnPrimary: "#FFFFFF",
 
-  primary: "#00007B",      // Lacivert — ana marka rengi
+  primary: "#010363",      // Lacivert — ana marka rengi (#010363)
   primaryMuted: "#E4E3F5", // Lacivertin açık tonu
 
   income: "#1FAE7C",       // Zümrüt yeşil
