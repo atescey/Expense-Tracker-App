@@ -1,35 +1,49 @@
-// Stitch tasarım promptuyla birebir uyumlu renk paleti
+// Stitch "Lacivert Finans" Tasarım Sistemine Uygun Renk Paleti
 
 export const lightColors = {
-  background: "#F7F8FA",
+  background: "#FAF7FD",
   surface: "#FFFFFF",
-  surfaceElevated: "#FFFFFF",
-  textPrimary: "#0F1115",
-  textSecondary: "#6B7280",
-  border: "#E5E7EB",
+  surfaceMuted: "#F1EFF7",
 
-  primary: "#5B6EE1", // indigo - ana marka rengi
-  income: "#00C896", // emerald green
-  expense: "#FF5A5F", // coral red
+  textPrimary: "#14142B",
+  textSecondary: "#6E7191",
+  textMuted: "#A0A3BD",
+  textOnPrimary: "#FFFFFF",
+
+  primary: "#00007B",      // Lacivert — ana marka rengi
+  primaryMuted: "#E4E3F5", // Lacivertin açık tonu
+
+  income: "#1FAE7C",       // Zümrüt yeşil
+  incomeBg: "#DFF5EC",
+  expense: "#E5484D",      // Mercan kırmızı
+  expenseBg: "#FBE4E4",
 
   card: "#FFFFFF",
-  shadow: "rgba(15, 17, 21, 0.08)",
+  border: "#EAEAFA",
+  shadow: "rgba(20, 20, 43, 0.07)",
 };
 
 export const darkColors = {
-  background: "#0F1115",
-  surface: "#181B21",
-  surfaceElevated: "#20242C",
-  textPrimary: "#F7F8FA",
-  textSecondary: "#9AA1AC",
-  border: "#2A2E37",
+  background: "#0B0C1D",
+  surface: "#15182E",
+  surfaceMuted: "#202544",
 
-  primary: "#5B6EE1",
-  income: "#00C896",
-  expense: "#FF5A5F",
+  textPrimary: "#FAF7FD",
+  textSecondary: "#A0A3BD",
+  textMuted: "#6E7191",
+  textOnPrimary: "#FFFFFF",
 
-  card: "#181B21",
-  shadow: "rgba(0, 0, 0, 0.4)",
+  primary: "#5B6EE1",      // Koyu mod için görünür lacivert/indigo
+  primaryMuted: "#272A52",
+
+  income: "#1FAE7C",
+  incomeBg: "#14382B",
+  expense: "#E5484D",
+  expenseBg: "#3D1B1F",
+
+  card: "#15182E",
+  border: "#202544",
+  shadow: "rgba(0, 0, 0, 0.35)",
 };
 
 export const spacing = {
@@ -44,11 +58,13 @@ export const radius = {
   sm: 8,
   md: 14,
   lg: 20,
+  xl: 24,
   full: 999,
 };
 
 export const typography = {
-  fontFamily: "Manrope", // veya Inter - assets/fonts içine eklenmeli
+  fontFamilyBold: "System",
+  fontFamilyRegular: "System",
   amountBold: {
     fontWeight: "700",
     fontVariant: ["tabular-nums"],

@@ -1,14 +1,26 @@
 import { create } from 'zustand';
 import { fetchExchangeRates } from '../services/currencyApi';
-import { insertTransaction, fetchTransactionsFromDb } from '../services/transactionService';
+import {
+  insertTransaction,
+  fetchTransactionsFromDb,
+  deleteTransactionFromDb,
+  fetchCategoriesFromDb,
+  insertCategoryInDb,
+  deleteCategoryFromDb,
+} from '../services/transactionService';
 
 export const useTransactionStore = create((set, get) => ({
-  // State'ler
+  // State
   currentCurrency: 'TRY',
-  exchangeRates: {},
+  exchangeRates: { TRY: 1 },
   isLoadingRates: false,
-  transactions: [], // Veritabanından gelen işlemler listesi
+
+  transactions: [],
   isLoadingTransactions: false,
+
+  categories: [],
+  isLoadingCategories: false,
+
   searchQuery: '',
   filters: {
     type: 'all', // "all" | "income" | "expense"
@@ -20,19 +32,51 @@ export const useTransactionStore = create((set, get) => ({
   },
 
   // Döviz Aksiyonları
-  setCurrency: (currency) => set({ currentCurrency: currency }),
+  setCurrency: (currency) => {
+    set({ currentCurrency: currency });
+    get().loadExchangeRates();
+  },
 
   loadExchangeRates: async () => {
     set({ isLoadingRates: true });
     const result = await fetchExchangeRates(get().currentCurrency);
-    if (result.success) {
+    if (result.success && result.rates) {
       set({ exchangeRates: result.rates, isLoadingRates: false });
     } else {
       set({ isLoadingRates: false });
     }
   },
 
-  // Veritabanı Aksiyonları
+  // Kategori Aksiyonları
+  loadCategories: async () => {
+    set({ isLoadingCategories: true });
+    const result = await fetchCategoriesFromDb();
+    if (result.success) {
+      set({ categories: result.data, isLoadingCategories: false });
+    } else {
+      set({ isLoadingCategories: false });
+    }
+  },
+
+  addCategory: async (categoryData) => {
+    const result = await insertCategoryInDb(categoryData);
+    if (result.success) {
+      await get().loadCategories();
+      return { success: true };
+    }
+    return { success: false, error: result.error };
+  },
+
+  deleteCategory: async (id) => {
+    const result = await deleteCategoryFromDb(id);
+    if (result.success) {
+      await get().loadCategories();
+      return { success: true };
+    }
+    return { success: false, error: result.error };
+  },
+
+  // Veritabanı / İşlem Aksiyonları
   loadTransactions: async () => {
     set({ isLoadingTransactions: true });
     const result = await fetchTransactionsFromDb();
@@ -48,20 +92,20 @@ export const useTransactionStore = create((set, get) => ({
   addTransaction: async (transactionData) => {
     const result = await insertTransaction(transactionData);
     if (result.success) {
-      // Yeni işlem eklendikten sonra listedeki verileri tazeleyelim
       await get().loadTransactions();
       return { success: true };
     }
     return { success: false, error: result.error };
   },
 
-  updateTransaction: (id, updates) =>
-    set((state) => ({
-      transactions: state.transactions.map((t) => (t.id === id ? { ...t, ...updates } : t)),
-    })),
-
-  deleteTransaction: (id) =>
-    set((state) => ({ transactions: state.transactions.filter((t) => t.id !== id) })),
+  deleteTransaction: async (id) => {
+    const result = await deleteTransactionFromDb(id);
+    if (result.success) {
+      await get().loadTransactions();
+      return { success: true };
+    }
+    return { success: false, error: result.error };
+  },
 
   setSearchQuery: (searchQuery) => set({ searchQuery }),
   setFilters: (filters) => set((state) => ({ filters: { ...state.filters, ...filters } })),
@@ -77,14 +121,19 @@ export const useTransactionStore = create((set, get) => ({
       },
     }),
 
-  // Türetilmiş (computed) değerler için selector fonksiyonları
+  // Selector
   getFilteredTransactions: () => {
     const { transactions, searchQuery, filters } = get();
     return transactions.filter((t) => {
       if (filters.type !== 'all' && t.type !== filters.type) return false;
-      if (filters.categoryIds.length && !filters.categoryIds.includes(t.categoryId || t.category_id)) return false;
-      if (searchQuery && !`${t.note || ''} ${t.category_name || t.category || ''}`.toLowerCase().includes(searchQuery.toLowerCase()))
-        return false;
+      if (filters.categoryIds && filters.categoryIds.length > 0) {
+        const catId = t.category_id || t.categoryId;
+        if (!filters.categoryIds.includes(catId)) return false;
+      }
+      if (searchQuery) {
+        const textToSearch = `${t.note || ''} ${t.category_name || ''}`.toLowerCase();
+        if (!textToSearch.includes(searchQuery.toLowerCase())) return false;
+      }
       return true;
     });
   },

@@ -1,7 +1,7 @@
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
-import { getDB } from "../database/db";
+import { getDatabase } from "../database/db";
 
 const BACKUP_FILE_NAME = "expense-tracker-backup.json";
 
@@ -10,7 +10,7 @@ const BACKUP_FILE_NAME = "expense-tracker-backup.json";
  * ve sistem paylaşım menüsünü açar (kullanıcı dosyaya kaydeder/paylaşır).
  */
 export async function exportBackup() {
-  const db = await getDB();
+  const db = await getDatabase();
   const transactions = await db.getAllAsync("SELECT * FROM transactions");
   const categories = await db.getAllAsync("SELECT * FROM categories");
 
@@ -42,7 +42,7 @@ export async function importBackup() {
   const fileContent = await FileSystem.readAsStringAsync(result.assets[0].uri);
   const backupData = JSON.parse(fileContent);
 
-  const db = await getDB();
+  const db = await getDatabase();
 
   await db.withTransactionAsync(async () => {
     for (const cat of backupData.categories) {

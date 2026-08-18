@@ -1,38 +1,85 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  ScrollView,
+  SafeAreaView,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTransactionStore } from '../../store/useTransactionStore';
+import { SelectableCategoryIcon } from '../../components/categories/CategoryIcon';
+import { Button } from '../../components/common/Button';
+import { SUPPORTED_CURRENCIES } from '../../constants/categories';
+import { formatCurrency, formatDate } from '../../utils/formatters';
+import { useColors } from '../../theme/useColors';
 
-export const AddTransactionScreen = ({ navigation }) => {
-  const { addTransaction, currentCurrency } = useTransactionStore();
+export default function AddTransactionScreen({ navigation }) {
+  const colors = useColors();
+  const {
+    addTransaction,
+    currentCurrency,
+    categories,
+    loadCategories,
+    transactions,
+  } = useTransactionStore();
 
+  const [type, setType] = useState('expense'); // 'expense' | 'income'
   const [amount, setAmount] = useState('');
-  const [type, setType] = useState('expense'); // 'income' veya 'expense'
+  const [selectedCategoryId, setSelectedCategoryId] = useState(null);
   const [note, setNote] = useState('');
-  const [categoryId, setCategoryId] = useState(1); // Örnek varsayılan kategori ID
+  const [selectedDate, setSelectedDate] = useState(new Date());
+
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
+  const filteredCategories = categories.filter((c) => c.type === type);
+
+  // Set initial default category if available
+  useEffect(() => {
+    if (filteredCategories.length > 0 && !selectedCategoryId) {
+      setSelectedCategoryId(filteredCategories[0].id);
+    }
+  }, [type, categories]);
+
+  // Total balance computation for info pill
+  const totalBalance = transactions.reduce((acc, t) => {
+    return t.type === 'income' ? acc + (t.amount || 0) : acc - (t.amount || 0);
+  }, 0);
+
+  const currencySymbol = SUPPORTED_CURRENCIES.find((c) => c.code === currentCurrency)?.symbol || '₺';
 
   const handleSave = async () => {
-    if (!amount || isNaN(amount)) {
-      Alert.alert('Hata', 'Lütfen geçerli bir tutar girin.');
+    const numAmount = parseFloat(amount.replace(',', '.'));
+    if (!amount || isNaN(numAmount) || numAmount <= 0) {
+      Alert.alert('Geçersiz Tutar', 'Lütfen 0\'dan büyük geçerli bir tutar girin.');
       return;
     }
 
-    const newTransaction = {
-      amount: parseFloat(amount),
+    if (!selectedCategoryId) {
+      Alert.alert('Kategori Seçilmedi', 'Lütfen bir kategori seçin.');
+      return;
+    }
+
+    const newTx = {
+      amount: numAmount,
       currency: currentCurrency,
       type,
-      categoryId,
-      date: new Date().toISOString(),
-      note,
+      categoryId: selectedCategoryId,
+      date: selectedDate.toISOString(),
+      note: note.trim(),
     };
 
-    const result = await addTransaction(newTransaction);
-
+    const result = await addTransaction(newTx);
     if (result.success) {
-      Alert.alert('Başarılı', 'İşlem başarıyla kaydedildi.');
-      setAmount('');
-      setNote('');
       if (navigation?.goBack) {
-        navigation.goBack(); // Önceki ekrana dön
+        navigation.goBack();
       }
     } else {
       Alert.alert('Hata', 'İşlem kaydedilemedi: ' + result.error);
@@ -40,70 +87,267 @@ export const AddTransactionScreen = ({ navigation }) => {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Yeni İşlem Ekle</Text>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.surface }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1 }}
+      >
+        {/* Top Drag Handle and Header */}
+        <View style={styles.topHeader}>
+          <View style={styles.dragHandle} />
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeButton}>
+            <Ionicons name="close-circle" size={28} color={colors.textMuted} />
+          </TouchableOpacity>
+        </View>
 
-      {/* Gelir / Gider Seçim Sekmesi */}
-      <View style={styles.typeSelector}>
-        <TouchableOpacity
-          style={[styles.typeButton, type === 'expense' && styles.activeExpense]}
-          onPress={() => setType('expense')}
-        >
-          <Text style={[styles.typeText, type === 'expense' && styles.activeTypeText]}>Gider</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.typeButton, type === 'income' && styles.activeIncome]}
-          onPress={() => setType('income')}
-        >
-          <Text style={[styles.typeText, type === 'income' && styles.activeTypeText]}>Gelir</Text>
-        </TouchableOpacity>
-      </View>
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+          {/* Income / Expense Custom Toggle */}
+          <View style={[styles.typeToggleContainer, { backgroundColor: colors.surfaceMuted }]}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setType('expense')}
+              style={[
+                styles.typeToggleTab,
+                type === 'expense' && [
+                  styles.activeTypeTab,
+                  { backgroundColor: colors.surface, shadowColor: colors.textPrimary },
+                ],
+              ]}
+            >
+              <Text
+                style={[
+                  styles.typeTabText,
+                  { color: type === 'expense' ? colors.expense : colors.textSecondary },
+                ]}
+              >
+                Gider
+              </Text>
+            </TouchableOpacity>
 
-      {/* Tutar Girişi */}
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Tutar ({currentCurrency})</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="0.00"
-          keyboardType="numeric"
-          value={amount}
-          onChangeText={setAmount}
-        />
-      </View>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setType('income')}
+              style={[
+                styles.typeToggleTab,
+                type === 'income' && [
+                  styles.activeTypeTab,
+                  { backgroundColor: colors.surface, shadowColor: colors.textPrimary },
+                ],
+              ]}
+            >
+              <Text
+                style={[
+                  styles.typeTabText,
+                  { color: type === 'income' ? colors.income : colors.textSecondary },
+                ]}
+              >
+                Gelir
+              </Text>
+            </TouchableOpacity>
+          </View>
 
-      {/* Not / Açıklama */}
-      <View style={styles.inputGroup}>
-        <Text style={styles.label}>Açıklama / Not</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Örn: Market alışverişi"
-          value={note}
-          onChangeText={setNote}
-        />
-      </View>
+          {/* Amount Display / Entry Area */}
+          <View style={styles.amountArea}>
+            <Text style={[styles.amountLabel, { color: colors.textMuted }]}>TUTAR</Text>
+            <View style={styles.amountInputRow}>
+              <Text style={[styles.currencySymbol, { color: type === 'expense' ? colors.expense : colors.income }]}>
+                {currencySymbol}
+              </Text>
+              <TextInput
+                style={[styles.amountInput, { color: colors.textPrimary }]}
+                placeholder="0.00"
+                placeholderTextColor={colors.textMuted}
+                keyboardType="decimal-pad"
+                value={amount}
+                onChangeText={setAmount}
+                autoFocus={true}
+              />
+            </View>
 
-      {/* Kaydet Butonu */}
-      <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-        <Text style={styles.saveButtonText}>Kaydet</Text>
-      </TouchableOpacity>
-    </ScrollView>
+            {/* Sub-info Pill */}
+            <View style={[styles.infoPill, { backgroundColor: colors.surfaceMuted }]}>
+              <Ionicons name="wallet-outline" size={14} color={colors.textSecondary} />
+              <Text style={[styles.infoPillText, { color: colors.textSecondary }]}>
+                Ana Hesap Bakiyesi: {formatCurrency(totalBalance, currentCurrency)}
+              </Text>
+            </View>
+          </View>
+
+          {/* Category Picker Section */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Kategori</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
+              {filteredCategories.map((cat) => (
+                <SelectableCategoryIcon
+                  key={cat.id}
+                  name={cat.name}
+                  icon={cat.icon}
+                  color={cat.color || colors.primary}
+                  isSelected={selectedCategoryId === cat.id}
+                  onPress={() => setSelectedCategoryId(cat.id)}
+                />
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* Date Selector */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Tarih</Text>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={[styles.inputRow, { backgroundColor: colors.surfaceMuted }]}
+            >
+              <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+              <Text style={[styles.inputText, { color: colors.textPrimary }]}>
+                {formatDate(selectedDate)}
+              </Text>
+              <Ionicons name="chevron-down" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+          </View>
+
+          {/* Note Input */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Not</Text>
+            <View style={[styles.inputRow, { backgroundColor: colors.surfaceMuted }]}>
+              <Ionicons name="document-text-outline" size={20} color={colors.textMuted} />
+              <TextInput
+                style={[styles.noteInput, { color: colors.textPrimary }]}
+                placeholder="Not ekle (isteğe bağlı)"
+                placeholderTextColor={colors.textMuted}
+                value={note}
+                onChangeText={setNote}
+              />
+            </View>
+          </View>
+
+          {/* Submit Button */}
+          <Button
+            title="İşlemi Kaydet"
+            onPress={handleSave}
+            size="large"
+            style={styles.saveButton}
+          />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: { padding: 20, backgroundColor: '#fff', flexGrow: 1 },
-  title: { fontSize: 22, fontWeight: 'bold', marginBottom: 20, color: '#333' },
-  typeSelector: { flexDirection: 'row', marginBottom: 20, borderRadius: 8, backgroundColor: '#f0f0f0', overflow: 'hidden' },
-  typeButton: { flex: 1, paddingVertical: 12, alignItems: 'center' },
-  activeExpense: { backgroundColor: '#FF3B30' },
-  activeIncome: { backgroundColor: '#34C759' },
-  typeText: { fontSize: 16, fontWeight: '600', color: '#666' },
-  activeTypeText: { color: '#fff' },
-  inputGroup: { marginBottom: 15 },
-  label: { fontSize: 14, fontWeight: '600', marginBottom: 5, color: '#333' },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, fontSize: 16, backgroundColor: '#fafafa' },
-  saveButton: { backgroundColor: '#007AFF', padding: 15, borderRadius: 8, alignItems: 'center', marginTop: 20 },
-  saveButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
+  container: {
+    flex: 1,
+  },
+  topHeader: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    position: 'relative',
+  },
+  dragHandle: {
+    width: 38,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#D1D1E0',
+  },
+  closeButton: {
+    position: 'absolute',
+    right: 20,
+    top: 8,
+  },
+  scrollContent: {
+    paddingHorizontal: 24,
+    paddingBottom: 40,
+  },
+  typeToggleContainer: {
+    flexDirection: 'row',
+    borderRadius: 16,
+    padding: 4,
+    marginVertical: 14,
+  },
+  typeToggleTab: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  activeTypeTab: {
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  typeTabText: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  amountArea: {
+    alignItems: 'center',
+    marginVertical: 20,
+  },
+  amountLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+    marginBottom: 8,
+  },
+  amountInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  currencySymbol: {
+    fontSize: 36,
+    fontWeight: '800',
+    marginRight: 6,
+  },
+  amountInput: {
+    fontSize: 44,
+    fontWeight: '800',
+    minWidth: 120,
+    textAlign: 'left',
+  },
+  infoPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    marginTop: 14,
+  },
+  infoPillText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  section: {
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 10,
+  },
+  categoryScroll: {
+    paddingVertical: 4,
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    height: 52,
+    gap: 12,
+  },
+  inputText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  noteInput: {
+    flex: 1,
+    fontSize: 15,
+  },
+  saveButton: {
+    marginTop: 10,
+  },
 });
-
-export default AddTransactionScreen;

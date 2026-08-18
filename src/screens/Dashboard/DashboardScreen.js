@@ -1,17 +1,32 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, RefreshControl } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTransactionStore } from '../../store/useTransactionStore';
+import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { CurrencyPicker } from '../../components/common/CurrencyPicker';
+import { TransactionRow } from '../../components/transactions/TransactionRow';
+import { formatCurrency } from '../../utils/formatters';
+import { useColors } from '../../theme/useColors';
 
-export const DashboardScreen = ({ navigation }) => {
-  const { transactions, loadTransactions, loadExchangeRates, currentCurrency } = useTransactionStore();
+export default function DashboardScreen({ navigation }) {
+  const colors = useColors();
+  const {
+    transactions,
+    loadTransactions,
+    loadCategories,
+    loadExchangeRates,
+    currentCurrency,
+    isLoadingTransactions,
+    deleteTransaction,
+  } = useTransactionStore();
 
   useEffect(() => {
     loadTransactions();
+    loadCategories();
     loadExchangeRates();
   }, []);
 
-  // Toplam gelir, gider ve bakiye hesaplama
+  // Hesaplamalar
   const totalIncome = transactions
     .filter((t) => t.type === 'income')
     .reduce((acc, t) => acc + (t.amount || 0), 0);
@@ -23,76 +38,210 @@ export const DashboardScreen = ({ navigation }) => {
   const balance = totalIncome - totalExpense;
 
   return (
-    <View style={styles.container}>
-      {/* Para Birimi Seçici */}
-      <CurrencyPicker />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScreenHeader
+        variant="brand"
+        title="FinanceFlow"
+        rightAction={<CurrencyPicker />}
+      />
 
-      {/* Özet Kartı */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Toplam Bakiye</Text>
-        <Text style={[styles.balanceText, balance < 0 && styles.negativeText]}>
-          {balance.toFixed(2)} {currentCurrency}
-        </Text>
-
-        <View style={styles.row}>
-          <View>
-            <Text style={styles.subLabel}>Gelir</Text>
-            <Text style={styles.incomeText}>+{totalIncome.toFixed(2)} {currentCurrency}</Text>
-          </View>
-          <View>
-            <Text style={styles.subLabel}>Gider</Text>
-            <Text style={styles.expenseText}>-{totalExpense.toFixed(2)} {currentCurrency}</Text>
-          </View>
-        </View>
-      </View>
-
-      {/* Son İşlemler Başlığı */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Son İşlemler</Text>
-        <TouchableOpacity onPress={() => navigation?.navigate?.('Transactions')}>
-          <Text style={styles.seeAllText}>Tümünü Gör</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* İşlem Listesi (Son 5 işlem) */}
       <FlatList
-        data={transactions.slice(0, 5)}
-        keyExtractor={(item) => (item.id ? item.id.toString() : Math.random().toString())}
-        renderItem={({ item }) => (
-          <View style={styles.transactionItem}>
-            <View>
-              <Text style={styles.transactionNote}>{item.note || 'Açıklama yok'}</Text>
-              <Text style={styles.transactionDate}>
-                {item.date ? new Date(item.date).toLocaleDateString() : ''}
-              </Text>
+        data={transactions.slice(0, 6)}
+        keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoadingTransactions}
+            onRefresh={loadTransactions}
+            tintColor={colors.primary}
+          />
+        }
+        ListHeaderComponent={
+          <>
+            {/* Toplam Bakiye Kartı — Lacivert Fintech Kartı */}
+            <View style={[styles.balanceCard, { backgroundColor: colors.primary }]}>
+              <View style={styles.cardTopRow}>
+                <View>
+                  <Text style={styles.cardSubTitle}>Toplam Bakiye</Text>
+                  <Text style={styles.balanceAmount}>
+                    {formatCurrency(balance, currentCurrency)}
+                  </Text>
+                </View>
+                <View style={styles.cardChipBadge}>
+                  <Ionicons name="card" size={24} color="rgba(255,255,255,0.7)" />
+                </View>
+              </View>
+
+              <View style={styles.cardBreakdownRow}>
+                <View style={styles.breakdownItem}>
+                  <View style={styles.breakdownHeader}>
+                    <View style={[styles.arrowBadge, { backgroundColor: 'rgba(31, 174, 124, 0.2)' }]}>
+                      <Ionicons name="arrow-down-outline" size={14} color="#1FAE7C" />
+                    </View>
+                    <Text style={styles.breakdownLabel}>Gelir</Text>
+                  </View>
+                  <Text style={[styles.breakdownValue, { color: '#1FAE7C' }]}>
+                    +{formatCurrency(totalIncome, currentCurrency)}
+                  </Text>
+                </View>
+
+                <View style={styles.cardDivider} />
+
+                <View style={styles.breakdownItem}>
+                  <View style={styles.breakdownHeader}>
+                    <View style={[styles.arrowBadge, { backgroundColor: 'rgba(229, 72, 77, 0.2)' }]}>
+                      <Ionicons name="arrow-up-outline" size={14} color="#E5484D" />
+                    </View>
+                    <Text style={styles.breakdownLabel}>Gider</Text>
+                  </View>
+                  <Text style={[styles.breakdownValue, { color: '#E5484D' }]}>
+                    -{formatCurrency(totalExpense, currentCurrency)}
+                  </Text>
+                </View>
+              </View>
             </View>
-            <Text style={[styles.transactionAmount, item.type === 'income' ? styles.incomeText : styles.expenseText]}>
-              {item.type === 'income' ? '+' : '-'}{(item.amount || 0).toFixed(2)} {item.currency || currentCurrency}
+
+            {/* Hızlı Kısayollar ve Son İşlemler Başlığı */}
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Son İşlemler</Text>
+              <TouchableOpacity onPress={() => navigation.navigate('Transactions')}>
+                <Text style={[styles.seeAllText, { color: colors.primary }]}>Tümünü Gör</Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        }
+        renderItem={({ item }) => (
+          <TransactionRow
+            item={item}
+            onDelete={(id) => deleteTransaction(id)}
+          />
+        )}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Ionicons name="receipt-outline" size={48} color={colors.textMuted} />
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              Henüz kaydedilmiş işlem yok.
+            </Text>
+            <Text style={[styles.emptySubText, { color: colors.textMuted }]}>
+              Aşağıdaki "+" butonuna basarak ilk işleminizi ekleyebilirsiniz.
             </Text>
           </View>
-        )}
+        }
       />
-    </View>
+    </SafeAreaView>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#f8f9fa' },
-  card: { backgroundColor: '#007AFF', borderRadius: 16, padding: 20, marginBottom: 20, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 10, elevation: 5 },
-  cardTitle: { color: '#e0e0e0', fontSize: 14, fontWeight: '600' },
-  balanceText: { color: '#fff', fontSize: 28, fontWeight: 'bold', marginVertical: 10 },
-  negativeText: { color: '#ff6b6b' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.2)', paddingTop: 10 },
-  subLabel: { color: '#e0e0e0', fontSize: 12 },
-  incomeText: { color: '#34C759', fontWeight: 'bold', fontSize: 16 },
-  expenseText: { color: '#FF3B30', fontWeight: 'bold', fontSize: 16 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', color: '#333' },
-  seeAllText: { color: '#007AFF', fontWeight: '600' },
-  transactionItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: 15, borderRadius: 12, marginBottom: 10, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 },
-  transactionNote: { fontSize: 15, fontWeight: '600', color: '#333' },
-  transactionDate: { fontSize: 12, color: '#888', marginTop: 2 },
-  transactionAmount: { fontSize: 16, fontWeight: 'bold' },
+  container: {
+    flex: 1,
+  },
+  listContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 100,
+  },
+  balanceCard: {
+    borderRadius: 24,
+    padding: 22,
+    marginTop: 10,
+    marginBottom: 24,
+    shadowColor: '#00007B',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
+    elevation: 6,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 20,
+  },
+  cardSubTitle: {
+    color: 'rgba(255, 255, 255, 0.75)',
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 6,
+  },
+  balanceAmount: {
+    color: '#FFFFFF',
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    fontVariant: ['tabular-nums'],
+  },
+  cardChipBadge: {
+    padding: 6,
+  },
+  cardBreakdownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+  },
+  breakdownItem: {
+    flex: 1,
+  },
+  breakdownHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 4,
+  },
+  arrowBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  breakdownLabel: {
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  breakdownValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  cardDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    marginHorizontal: 12,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  seeAllText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 50,
+  },
+  emptyText: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 12,
+  },
+  emptySubText: {
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 6,
+    paddingHorizontal: 30,
+  },
 });
-
-export default DashboardScreen;

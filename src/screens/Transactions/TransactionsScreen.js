@@ -1,82 +1,255 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, FlatList, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, SectionList, TouchableOpacity, SafeAreaView, Modal } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTransactionStore } from '../../store/useTransactionStore';
+import { ScreenHeader } from '../../components/common/ScreenHeader';
+import { SearchBar } from '../../components/common/SearchBar';
+import { Chip } from '../../components/common/Chip';
+import { TransactionRow } from '../../components/transactions/TransactionRow';
+import { Button } from '../../components/common/Button';
+import { formatDate } from '../../utils/formatters';
+import { useColors } from '../../theme/useColors';
 
-export const TransactionsScreen = () => {
-  const { transactions } = useTransactionStore();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterType, setFilterType] = useState('all'); // 'all', 'income', 'expense'
+export default function TransactionsScreen() {
+  const colors = useColors();
+  const {
+    transactions,
+    searchQuery,
+    setSearchQuery,
+    filters,
+    setFilters,
+    deleteTransaction,
+  } = useTransactionStore();
 
-  // Arama ve filtreleme mantığı
-  const filteredTransactions = transactions.filter((t) => {
-    const matchesSearch = (t.note || '').toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesType = filterType === 'all' || t.type === filterType;
-    return matchesSearch && matchesType;
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
+
+  // Filter transactions
+  const filtered = transactions.filter((t) => {
+    // Type filter
+    if (filters.type !== 'all' && t.type !== filters.type) return false;
+    // Search query
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      const text = `${t.note || ''} ${t.category_name || ''}`.toLowerCase();
+      if (!text.includes(q)) return false;
+    }
+    return true;
   });
 
-  return (
-    <View style={styles.container}>
-      {/* Arama Çubuğu */}
-      <TextInput
-        style={styles.searchInput}
-        placeholder="Notlarda ara..."
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-      />
+  // Group transactions by Date
+  const groupedObj = filtered.reduce((groups, tx) => {
+    const d = new Date(tx.date);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
 
-      {/* Filtre Butonları */}
-      <View style={styles.filterContainer}>
-        {['all', 'income', 'expense'].map((type) => (
+    let title = formatDate(tx.date);
+    if (d.toDateString() === today.toDateString()) {
+      title = 'BUGÜN';
+    } else if (d.toDateString() === yesterday.toDateString()) {
+      title = 'DÜN';
+    } else {
+      title = title.toUpperCase();
+    }
+
+    if (!groups[title]) groups[title] = [];
+    groups[title].push(tx);
+    return groups;
+  }, {});
+
+  const sections = Object.keys(groupedObj).map((title) => ({
+    title,
+    data: groupedObj[title],
+  }));
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScreenHeader variant="brand" title="İşlemler" />
+
+      <View style={styles.headerControls}>
+        <SearchBar
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="İşlem ara..."
+          style={styles.searchBar}
+        />
+
+        <View style={styles.filterRow}>
+          <View style={styles.chipsContainer}>
+            <Chip
+              label="Tümü"
+              selected={filters.type === 'all'}
+              onPress={() => setFilters({ type: 'all' })}
+            />
+            <Chip
+              label="Gelir"
+              selected={filters.type === 'income'}
+              onPress={() => setFilters({ type: 'income' })}
+            />
+            <Chip
+              label="Gider"
+              selected={filters.type === 'expense'}
+              onPress={() => setFilters({ type: 'expense' })}
+            />
+          </View>
+
           <TouchableOpacity
-            key={type}
-            style={[styles.filterButton, filterType === type && styles.activeFilter]}
-            onPress={() => setFilterType(type)}
+            activeOpacity={0.8}
+            onPress={() => setFilterModalVisible(true)}
+            style={[styles.filterIconButton, { backgroundColor: colors.surfaceMuted }]}
           >
-            <Text style={[styles.filterText, filterType === type && styles.activeFilterText]}>
-              {type === 'all' ? 'Tümü' : type === 'income' ? 'Gelirler' : 'Giderler'}
-            </Text>
+            <Ionicons name="options-outline" size={20} color={colors.primary} />
           </TouchableOpacity>
-        ))}
+        </View>
       </View>
 
-      {/* Liste */}
-      <FlatList
-        data={filteredTransactions}
-        keyExtractor={(item) => (item.id ? item.id.toString() : Math.random().toString())}
+      <SectionList
+        sections={sections}
+        keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
+        contentContainerStyle={styles.listContent}
+        renderSectionHeader={({ section: { title } }) => (
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
+            {title}
+          </Text>
+        )}
         renderItem={({ item }) => (
-          <View style={styles.transactionItem}>
-            <View>
-              <Text style={styles.transactionNote}>{item.note || 'Açıklama yok'}</Text>
-              <Text style={styles.transactionDate}>
-                {item.date ? new Date(item.date).toLocaleDateString() : ''}
-              </Text>
-            </View>
-            <Text style={[styles.transactionAmount, item.type === 'income' ? styles.incomeText : styles.expenseText]}>
-              {item.type === 'income' ? '+' : '-'}{(item.amount || 0).toFixed(2)} {item.currency || 'TRY'}
+          <TransactionRow item={item} onDelete={(id) => deleteTransaction(id)} />
+        )}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Ionicons name="search-outline" size={48} color={colors.textMuted} />
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+              Aramanızla eşleşen işlem bulunamadı.
             </Text>
           </View>
-        )}
-        ListEmptyComponent={<Text style={styles.emptyText}>İşlem bulunamadı.</Text>}
+        }
       />
-    </View>
+
+      {/* Advanced Filter Sheet/Modal */}
+      <Modal
+        visible={filterModalVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setFilterModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+            <View style={styles.dragHandle} />
+            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+              Filtrele
+            </Text>
+
+            <Text style={[styles.filterGroupLabel, { color: colors.textSecondary }]}>
+              İŞLEM TÜRÜ
+            </Text>
+            <View style={styles.chipsContainer}>
+              <Chip
+                label="Tümü"
+                selected={filters.type === 'all'}
+                onPress={() => setFilters({ type: 'all' })}
+              />
+              <Chip
+                label="Gelir"
+                selected={filters.type === 'income'}
+                onPress={() => setFilters({ type: 'income' })}
+              />
+              <Chip
+                label="Gider"
+                selected={filters.type === 'expense'}
+                onPress={() => setFilters({ type: 'expense' })}
+              />
+            </View>
+
+            <Button
+              title="Filtreleri Uygula"
+              onPress={() => setFilterModalVisible(false)}
+              style={styles.modalApplyButton}
+            />
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 20, backgroundColor: '#f8f9fa' },
-  searchInput: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, backgroundColor: '#fff', fontSize: 16, marginBottom: 15 },
-  filterContainer: { flexDirection: 'row', gap: 10, marginBottom: 15 },
-  filterButton: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8, backgroundColor: '#e9ecef' },
-  activeFilter: { backgroundColor: '#007AFF' },
-  filterText: { fontSize: 14, fontWeight: '600', color: '#495057' },
-  activeFilterText: { color: '#fff' },
-  transactionItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', padding: 15, borderRadius: 12, marginBottom: 10, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 5, elevation: 2 },
-  transactionNote: { fontSize: 15, fontWeight: '600', color: '#333' },
-  transactionDate: { fontSize: 12, color: '#888', marginTop: 2 },
-  transactionAmount: { fontSize: 16, fontWeight: 'bold' },
-  incomeText: { color: '#34C759' },
-  expenseText: { color: '#FF3B30' },
-  emptyText: { textAlign: 'center', color: '#888', marginTop: 40, fontSize: 16 },
+  container: {
+    flex: 1,
+  },
+  headerControls: {
+    paddingHorizontal: 20,
+    marginBottom: 12,
+  },
+  searchBar: {
+    marginBottom: 12,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  chipsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  filterIconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 100,
+  },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    marginTop: 16,
+    marginBottom: 10,
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  emptyText: {
+    fontSize: 15,
+    fontWeight: '600',
+    marginTop: 12,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalContent: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    padding: 24,
+  },
+  dragHandle: {
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#CCCCCC',
+    alignSelf: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    marginBottom: 20,
+  },
+  filterGroupLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginBottom: 10,
+  },
+  modalApplyButton: {
+    marginTop: 28,
+  },
 });
-
-export default TransactionsScreen;

@@ -1,51 +1,71 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTransactionStore } from '../../store/useTransactionStore';
+import { SUPPORTED_CURRENCIES } from '../../constants/categories';
+import { useColors } from '../../theme/useColors';
 
-const currencies = ['TRY', 'USD', 'EUR', 'GBP'];
-
-export const CurrencyPicker = () => {
-  const { currentCurrency, setCurrency, loadExchangeRates } = useTransactionStore();
-
-  const handleSelect = async (currency) => {
-    setCurrency(currency);
-    await loadExchangeRates(); // Para birimi değiştiğinde kurları yeniden çek
-  };
+export const CurrencyPicker = ({ style }) => {
+  const { currentCurrency, setCurrency } = useTransactionStore();
+  const colors = useColors();
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.label}>Para Birimi:</Text>
-      <View style={styles.buttonGroup}>
-        {currencies.map((curr) => (
+    <View style={[styles.container, { backgroundColor: colors.surfaceMuted }, style]}>
+      {SUPPORTED_CURRENCIES.map((curr) => {
+        const isSelected = currentCurrency === curr.code;
+        return (
           <TouchableOpacity
-            key={curr}
+            key={curr.code}
+            activeOpacity={0.8}
+            onPress={() => setCurrency(curr.code)}
             style={[
               styles.button,
-              currentCurrency === curr && styles.activeButton,
+              isSelected && [
+                styles.activeButton,
+                { backgroundColor: colors.surface, shadowColor: colors.textPrimary },
+              ],
             ]}
-            onPress={() => handleSelect(curr)}
           >
             <Text
               style={[
                 styles.buttonText,
-                currentCurrency === curr && styles.activeButtonText,
+                { color: isSelected ? colors.primary : colors.textSecondary },
+                isSelected && styles.activeButtonText,
               ]}
             >
-              {curr}
+              {curr.code} ({curr.symbol})
             </Text>
           </TouchableOpacity>
-        ))}
-      </View>
+        );
+      })}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { marginVertical: 10 },
-  label: { fontSize: 14, fontWeight: '600', marginBottom: 5, color: '#333' },
-  buttonGroup: { flexDirection: 'row', gap: 8 },
-  button: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 8, backgroundColor: '#f0f0f0' },
-  activeButton: { backgroundColor: '#007AFF' },
-  buttonText: { fontSize: 14, color: '#333' },
-  activeButtonText: { color: '#fff', fontWeight: 'bold' },
+  container: {
+    flexDirection: 'row',
+    borderRadius: 14,
+    padding: 3,
+    alignSelf: 'flex-start',
+  },
+  button: {
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  activeButton: {
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  buttonText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  activeButtonText: {
+    fontWeight: '700',
+  },
 });
+
+export default CurrencyPicker;
