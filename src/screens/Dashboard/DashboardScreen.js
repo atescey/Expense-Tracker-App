@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, SafeAreaView, RefreshControl } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useIsFocused } from '@react-navigation/native';
 import { useTransactionStore } from '../../store/useTransactionStore';
 import { useCurrencyStore } from '../../store/useCurrencyStore';
 import { getExchangeRate } from '../../services/currencyApi';
+import { getSetting } from '../../database/db';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { CurrencyPicker } from '../../components/common/CurrencyPicker';
 import { TransactionRow } from '../../components/transactions/TransactionRow';
@@ -12,6 +14,7 @@ import { useColors } from '../../theme/useColors';
 
 export default function DashboardScreen({ navigation }) {
   const colors = useColors();
+  const isFocused = useIsFocused();
   const {
     transactions,
     loadTransactions,
@@ -31,12 +34,32 @@ export default function DashboardScreen({ navigation }) {
   } = useCurrencyStore();
 
   const [rateWarning, setRateWarning] = useState(null);
+  const [profileName, setProfileName] = useState('Kullanıcı');
+  const [profileAvatarUri, setProfileAvatarUri] = useState(null);
 
   useEffect(() => {
     initStore();
     loadTransactions();
     loadCategories();
   }, []);
+
+  useEffect(() => {
+    if (isFocused) {
+      loadProfileData();
+      loadTransactions();
+    }
+  }, [isFocused]);
+
+  const loadProfileData = async () => {
+    try {
+      const savedName = await getSetting('profile_name');
+      const savedAvatar = await getSetting('profile_avatar_uri');
+      if (savedName) setProfileName(savedName);
+      if (savedAvatar) setProfileAvatarUri(savedAvatar);
+    } catch (e) {
+      console.warn('Dashboard profile load error:', e);
+    }
+  };
 
   // Fetch exchange rate whenever displayCurrency changes
   useEffect(() => {
@@ -94,10 +117,13 @@ export default function DashboardScreen({ navigation }) {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <ScreenHeader
-        variant="brand"
-        title="FinanceFlow"
+        variant="greeting"
+        userName={profileName}
+        userAvatarUri={profileAvatarUri}
+        subtitle="Hoş geldiniz,"
         rightAction={<CurrencyPicker />}
       />
+
 
       {rateWarning ? (
         <View style={[styles.warningBanner, { backgroundColor: colors.expenseBg }]}>

@@ -120,6 +120,8 @@ export default function AddTransactionScreen({ navigation }) {
     }
   };
 
+  const [datePickerVisible, setDatePickerVisible] = useState(false);
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.surface }]}>
       <KeyboardAvoidingView
@@ -242,6 +244,7 @@ export default function AddTransactionScreen({ navigation }) {
             <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Tarih</Text>
             <TouchableOpacity
               activeOpacity={0.8}
+              onPress={() => setDatePickerVisible(true)}
               style={[styles.inputRow, { backgroundColor: colors.surfaceMuted }]}
             >
               <Ionicons name="calendar-outline" size={20} color={colors.primary} />
@@ -326,6 +329,69 @@ export default function AddTransactionScreen({ navigation }) {
                     </Text>
                   </View>
 
+                  {isSelected ? (
+                    <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Date Picker Modal */}
+      <Modal
+        visible={datePickerVisible}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setDatePickerVisible(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => setDatePickerVisible(false)}
+          style={styles.modalOverlay}
+        >
+          <View style={[styles.modalContent, { backgroundColor: colors.surface }]}>
+            <View style={styles.dragHandle} />
+            <Text style={[styles.modalTitle, { color: colors.textPrimary }]}>
+              Tarih Seçin
+            </Text>
+
+            {[
+              { label: 'Bugün', daysOffset: 0 },
+              { label: 'Dün', daysOffset: 1 },
+              { label: '2 Gün Önce', daysOffset: 2 },
+              { label: '3 Gün Önce', daysOffset: 3 },
+              { label: '1 Hafta Önce', daysOffset: 7 },
+            ].map((option) => {
+              const targetDate = new Date();
+              targetDate.setDate(targetDate.getDate() - option.daysOffset);
+              const isSelected = selectedDate.toDateString() === targetDate.toDateString();
+
+              return (
+                <TouchableOpacity
+                  key={option.label}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    setSelectedDate(targetDate);
+                    setDatePickerVisible(false);
+                  }}
+                  style={[
+                    styles.currencyRow,
+                    isSelected && { backgroundColor: colors.surfaceMuted },
+                  ]}
+                >
+                  <View style={[styles.currencySymbolBadge, { backgroundColor: colors.primaryMuted }]}>
+                    <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+                  </View>
+                  <View style={styles.currencyRowText}>
+                    <Text style={[styles.currencyCodeText, { color: colors.textPrimary }]}>
+                      {option.label}
+                    </Text>
+                    <Text style={[styles.currencyNameText, { color: colors.textSecondary }]}>
+                      {formatDate(targetDate)}
+                    </Text>
+                  </View>
                   {isSelected ? (
                     <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
                   ) : null}
@@ -514,3 +580,4 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 });
+

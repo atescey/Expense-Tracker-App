@@ -1,17 +1,28 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '../../theme/useColors';
 
 export const ScreenHeader = ({
   title = 'FinanceFlow',
   subtitle,
-  variant = 'brand', // 'brand' | 'page'
+  variant = 'brand', // 'brand' | 'page' | 'greeting'
+  userName = 'Kullanıcı',
+  userAvatarUri,
   onBackPress,
   rightAction,
   style,
 }) => {
   const colors = useColors();
+
+  const getInitials = (str) => {
+    if (!str) return 'K';
+    const parts = str.trim().split(' ');
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return str.substring(0, 2).toUpperCase();
+  };
 
   return (
     <View style={[styles.headerContainer, style]}>
@@ -24,11 +35,34 @@ export const ScreenHeader = ({
           <View style={[styles.logoBadge, { backgroundColor: colors.primary }]}>
             <Ionicons name="wallet" size={22} color={colors.income} />
           </View>
+        ) : variant === 'greeting' ? (
+          userAvatarUri ? (
+            <Image source={{ uri: userAvatarUri }} style={styles.avatarImage} />
+          ) : (
+            <View style={[styles.avatarBadge, { backgroundColor: colors.primaryMuted }]}>
+              <Text style={[styles.avatarInitials, { color: colors.primary }]}>
+                {getInitials(userName)}
+              </Text>
+            </View>
+          )
         ) : null}
 
         <View>
-          <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
-          {subtitle ? <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text> : null}
+          {variant === 'greeting' ? (
+            <>
+              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+                {subtitle || 'Hoş geldiniz'}
+              </Text>
+              <Text style={[styles.title, { color: colors.textPrimary }]}>
+                {userName || 'Kullanıcı'}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+              {subtitle ? <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text> : null}
+            </>
+          )}
         </View>
       </View>
 
@@ -63,6 +97,22 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
+  avatarImage: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+  },
+  avatarBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitials: {
+    fontSize: 16,
+    fontWeight: '800',
+  },
   backButton: {
     padding: 4,
     marginRight: 4,
@@ -81,5 +131,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+
 
 export default ScreenHeader;

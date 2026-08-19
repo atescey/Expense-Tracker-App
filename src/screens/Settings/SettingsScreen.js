@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Switch, Modal } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Switch, Modal, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useThemeStore } from '../../store/useThemeStore';
 import { useCurrencyStore } from '../../store/useCurrencyStore';
 import { SUPPORTED_CURRENCIES } from '../../constants/categories';
@@ -13,9 +14,30 @@ export default function SettingsScreen({ navigation }) {
   const { isDark, setMode } = useThemeStore();
   const { displayCurrency, setDisplayCurrency } = useCurrencyStore();
   const [currencyModalVisible, setCurrencyModalVisible] = useState(false);
+  const [lastBackupText, setLastBackupText] = useState('Henüz yapılmadı');
+
+  useEffect(() => {
+    loadLastBackup();
+  }, []);
+
+  const loadLastBackup = async () => {
+    try {
+      const saved = await AsyncStorage.getItem('last_backup_at');
+      if (saved) {
+        const d = new Date(saved);
+        setLastBackupText(`${d.toLocaleDateString('tr-TR')} ${d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`);
+      }
+    } catch (e) {
+      console.warn('Last backup load error:', e);
+    }
+  };
 
   const handleToggleDark = (value) => {
     setMode(value ? 'dark' : 'light');
+  };
+
+  const handlePlaceholder = (title, message) => {
+    Alert.alert(title, message);
   };
 
   return (
@@ -26,7 +48,11 @@ export default function SettingsScreen({ navigation }) {
         {/* HESAP GRUBU */}
         <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>HESAP</Text>
         <Card style={styles.groupCard}>
-          <TouchableOpacity activeOpacity={0.7} style={styles.settingRow}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('Profile')}
+            style={styles.settingRow}
+          >
             <View style={[styles.iconCircle, { backgroundColor: colors.primaryMuted }]}>
               <Ionicons name="person-outline" size={20} color={colors.primary} />
             </View>
@@ -58,7 +84,11 @@ export default function SettingsScreen({ navigation }) {
         {/* TERCİHLER GRUBU */}
         <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>TERCİHLER</Text>
         <Card style={styles.groupCard}>
-          <TouchableOpacity activeOpacity={0.7} style={styles.settingRow}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('Notifications')}
+            style={styles.settingRow}
+          >
             <View style={[styles.iconCircle, { backgroundColor: colors.primaryMuted }]}>
               <Ionicons name="notifications-outline" size={20} color={colors.primary} />
             </View>
@@ -101,14 +131,18 @@ export default function SettingsScreen({ navigation }) {
             </View>
             <View style={styles.rowContent}>
               <Text style={[styles.rowTitle, { color: colors.textPrimary }]}>Yedekle ve Senkronize Et</Text>
-              <Text style={[styles.rowSub, { color: colors.textSecondary }]}>Son yedekleme: Bugün, 09:41</Text>
+              <Text style={[styles.rowSub, { color: colors.textSecondary }]}>Son yedekleme: {lastBackupText}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-          <TouchableOpacity activeOpacity={0.7} style={styles.settingRow}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('Security')}
+            style={styles.settingRow}
+          >
             <View style={[styles.iconCircle, { backgroundColor: colors.primaryMuted }]}>
               <Ionicons name="finger-print-outline" size={20} color={colors.primary} />
             </View>
@@ -118,6 +152,7 @@ export default function SettingsScreen({ navigation }) {
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
+
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
@@ -303,3 +338,4 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 });
+

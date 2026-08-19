@@ -1,9 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Dimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
 import { Button } from '../../components/common/Button';
 import { useColors } from '../../theme/useColors';
+
+const { width } = Dimensions.get('window');
 
 export default function OnboardingScreen({ navigation }) {
   const colors = useColors();
@@ -19,21 +22,35 @@ export default function OnboardingScreen({ navigation }) {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Soft Gradient Background Top Area */}
+      <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+        <Svg height="50%" width={width}>
+          <Defs>
+            <SvgGradient id="topGradient" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={colors.primary} stopOpacity="0.18" />
+              <Stop offset="0.6" stopColor={colors.primaryMuted} stopOpacity="0.10" />
+              <Stop offset="1" stopColor={colors.background} stopOpacity="0" />
+            </SvgGradient>
+          </Defs>
+          <Rect x="0" y="0" width={width} height="100%" fill="url(#topGradient)" />
+        </Svg>
+      </View>
+
       {/* Top Graphic Illustration Header Area */}
       <View style={styles.graphicContainer}>
         <View style={[styles.gradientBgCircle, { backgroundColor: colors.primaryMuted }]}>
           <View style={[styles.innerGraphicCircle, { backgroundColor: colors.primary }]}>
-            <Ionicons name="wallet" size={72} color={colors.income} />
+            <Ionicons name="wallet-outline" size={64} color={colors.textOnPrimary} />
           </View>
 
           {/* Floating abstract badges */}
           <View style={[styles.floatingBadge, styles.badgeTopRight, { backgroundColor: colors.surface }]}>
-            <Ionicons name="trending-up" size={24} color={colors.income} />
+            <Ionicons name="trending-up" size={20} color={colors.income} />
             <Text style={[styles.badgeText, { color: colors.textPrimary }]}>+%28.4</Text>
           </View>
 
           <View style={[styles.floatingBadge, styles.badgeBottomLeft, { backgroundColor: colors.surface }]}>
-            <Ionicons name="shield-checkmark" size={22} color={colors.primary} />
+            <Ionicons name="shield-checkmark" size={18} color={colors.primary} />
             <Text style={[styles.badgeText, { color: colors.textPrimary }]}>Güvenli</Text>
           </View>
         </View>
@@ -41,17 +58,20 @@ export default function OnboardingScreen({ navigation }) {
 
       {/* Content Section */}
       <View style={styles.contentContainer}>
-        <Text style={[styles.title, { color: colors.textPrimary }]}>
-          Paranızın kontrolünü{'\n'}elinize alın
-        </Text>
+        <View style={styles.textGroup}>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>
+            Paranızın kontrolünü{'\n'}elinize alın
+          </Text>
 
-        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-          Verilerinizi yönetmek ve finansal özgürlüğe güvenle ulaşmak için akıllı araçlar ve anlık içgörüler.
-        </Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            Verilerinizi oluşturmak ve finansal özgürlüğe güvenle ulaşmak için akıllı araçlar ve içgörüler.
+          </Text>
+        </View>
 
         <View style={styles.actionContainer}>
           <Button
             title="Başla"
+            variant="primary"
             onPress={handleStart}
             size="large"
             style={styles.startButton}
@@ -81,7 +101,7 @@ const styles = StyleSheet.create({
     flex: 1.2,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 30,
+    paddingTop: 40,
   },
   gradientBgCircle: {
     width: 260,
@@ -133,7 +153,10 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 28,
     justifyContent: 'space-between',
-    paddingBottom: 30,
+    paddingBottom: 40,
+  },
+  textGroup: {
+    gap: 14,
   },
   title: {
     fontSize: 28,
@@ -153,6 +176,7 @@ const styles = StyleSheet.create({
   },
   startButton: {
     width: '100%',
+    minHeight: 52,
   },
   loginLink: {
     alignItems: 'center',
@@ -163,3 +187,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+

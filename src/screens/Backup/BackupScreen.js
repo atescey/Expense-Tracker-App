@@ -1,24 +1,68 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, Alert, Switch } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, Alert, Switch, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { exportBackup, importBackup } from '../../services/backupService';
 import { useTransactionStore } from '../../store/useTransactionStore';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
+import { Chip } from '../../components/common/Chip';
 import { useColors } from '../../theme/useColors';
 
 export default function BackupScreen({ navigation }) {
   const colors = useColors();
   const { loadTransactions, loadCategories } = useTransactionStore();
   const [autoBackup, setAutoBackup] = useState(true);
+  const [frequency, setFrequency] = useState('weekly'); // 'daily' | 'weekly'
+  const [lastBackupDate, setLastBackupDate] = useState(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const loadSettings = async () => {
+    try {
+      const savedDate = await AsyncStorage.getItem('last_backup_at');
+      if (savedDate) setLastBackupDate(savedDate);
+
+      const savedAuto = await AsyncStorage.getItem('auto_backup_enabled');
+      if (savedAuto !== null) setAutoBackup(savedAuto === 'true');
+
+      const savedFreq = await AsyncStorage.getItem('backup_frequency');
+      if (savedFreq) setFrequency(savedFreq);
+    } catch (e) {
+      console.warn('Backup settings load error:', e);
+    }
+  };
+
+  const handleToggleAutoBackup = async (val) => {
+    setAutoBackup(val);
+    try {
+      await AsyncStorage.setItem('auto_backup_enabled', String(val));
+    } catch (e) {
+      console.warn('Error saving auto backup pref:', e);
+    }
+  };
+
+  const handleSelectFrequency = async (freq) => {
+    setFrequency(freq);
+    try {
+      await AsyncStorage.setItem('backup_frequency', freq);
+    } catch (e) {
+      console.warn('Error saving backup freq:', e);
+    }
+  };
 
   const handleExport = async () => {
     try {
       setIsExporting(true);
       await exportBackup();
+      const nowIso = new Date().toISOString();
+      await AsyncStorage.setItem('last_backup_at', nowIso);
+      setLastBackupDate(nowIso);
       Alert.alert('Başarılı', 'Yedek dosyası dışa aktarıldı ve paylaşıldı.');
     } catch (error) {
       Alert.alert('Hata', 'Yedekleme dışa aktarılırken bir hata oluştu: ' + error.message);
@@ -57,6 +101,10 @@ export default function BackupScreen({ navigation }) {
     );
   };
 
+  const formattedLastDate = lastBackupDate
+    ? `${new Date(lastBackupDate).toLocaleDateString('tr-TR')} ${new Date(lastBackupDate).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`
+    : 'Henüz yedekleme alınmadı';
+
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <ScreenHeader
@@ -76,7 +124,7 @@ export default function BackupScreen({ navigation }) {
             <View style={styles.cardTextGroup}>
               <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Dışa Aktar (JSON)</Text>
               <Text style={[styles.cardSub, { color: colors.textSecondary }]}>
-                Tüm işlemlerinizi ve kategorilerinizi yedek dosyası olarak kaydet.
+                Son yedekleme: {formattedLastDate}
               </Text>
             </View>
           </View>
@@ -110,22 +158,40 @@ export default function BackupScreen({ navigation }) {
           />
         </Card>
 
-        {/* Otomatik Yedekleme Card */}
+        {/* Otomatik Yedekleme & Sıklık Seçici Card */}
         <Card style={styles.card}>
           <View style={styles.settingRow}>
             <View style={styles.cardTextGroup}>
               <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Otomatik Bulut Yedekleme</Text>
               <Text style={[styles.cardSub, { color: colors.textSecondary }]}>
-                Haftalık olarak cihaz belleğinde yedek tutar.
+                Verilerinizi düzenli aralıklarla cihazınızda saklar.
               </Text>
             </View>
             <Switch
               value={autoBackup}
-              onValueChange={setAutoBackup}
+              onValueChange={handleToggleAutoBackup}
               trackColor={{ false: '#E4E3F5', true: colors.primary }}
               thumbColor="#FFFFFF"
             />
           </View>
+
+          {autoBackup ? (
+            <View style={styles.frequencyArea}>
+              <Text style={[styles.frequencyLabel, { color: colors.textSecondary }]}>Yedekleme Sıklığı</Text>
+              <View style={styles.chipRow}>
+                <Chip
+                  label="Günlük"
+                  selected={frequency === 'daily'}
+                  onPress={() => handleSelectFrequency('daily')}
+                />
+                <Chip
+                  label="Haftalık"
+                  selected={frequency === 'weekly'}
+                  onPress={() => handleSelectFrequency('weekly')}
+                />
+              </View>
+            </View>
+          ) : null}
         </Card>
       </ScrollView>
     </SafeAreaView>
@@ -178,4 +244,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  frequencyArea: {
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: '#F0F0F8',
+  },
+  frequencyLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
 });
+
