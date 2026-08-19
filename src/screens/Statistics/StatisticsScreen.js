@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity } from 'react-native';
 import { useTransactionStore } from '../../store/useTransactionStore';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
@@ -11,19 +11,43 @@ import { CategoryIconCircle } from '../../components/categories/CategoryIcon';
 import { formatCurrency } from '../../utils/formatters';
 import { useColors } from '../../theme/useColors';
 
+const PERIODS = ['Hafta', 'Ay', 'Yıl'];
+
 export default function StatisticsScreen({ navigation }) {
   const colors = useColors();
-  const { transactions } = useTransactionStore();
+  const { transactions, loadTransactions } = useTransactionStore();
   const [periodIndex, setPeriodIndex] = useState(1); // 0: Hafta, 1: Ay, 2: Yıl
 
-  // Filter expenses and use base currency TRY amounts (amount_in_base_currency)
-  const expenseTransactions = transactions.filter((t) => t.type === 'expense');
+  useEffect(() => {
+    loadTransactions();
+  }, []);
+
+  // Compute date range based on periodIndex
+  const now = new Date();
+  const filteredTransactions = transactions.filter((t) => {
+    const txDate = new Date(t.date);
+    if (periodIndex === 0) {
+      // Last 7 days
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(now.getDate() - 7);
+      return txDate >= sevenDaysAgo;
+    } else if (periodIndex === 1) {
+      // Current Month
+      return txDate.getMonth() === now.getMonth() && txDate.getFullYear() === now.getFullYear();
+    } else {
+      // Current Year
+      return txDate.getFullYear() === now.getFullYear();
+    }
+  });
+
+  // Filter expenses and use base currency TRY amounts
+  const expenseTransactions = filteredTransactions.filter((t) => t.type === 'expense');
   const totalExpenseTRY = expenseTransactions.reduce(
     (acc, t) => acc + (t.amount_in_base_currency ?? t.amount ?? 0),
     0
   );
 
-  // Group by category using TRY base currency values
+  // Group expenses by category
   const categoryMap = expenseTransactions.reduce((acc, t) => {
     const name = t.category_name || 'Diğer';
     const color = t.category_color || colors.primary;
@@ -45,7 +69,61 @@ export default function StatisticsScreen({ navigation }) {
     color: cat.color,
   }));
 
-  const periods = ['Hafta', 'Ay', 'Yıl'];
+  // Calculate Cash Flow (Income vs Expense) data for DualBarChart based on period
+  let dualBarData = [];
+  if (periodIndex === 0) {
+    // Hafta: 7 days of week
+    const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    dualBarData = days.map((label, idx) => {
+      // Map Monday (1) to Sunday (0)
+      const dayTxs = filteredTransactions.filter((t) => {
+        const d = new Date(t.date).getDay();
+        const adjustedDay = d === 0 ? 6 : d - 1;
+        return adjustedDay === idx;
+      });
+      const income = dayTxs
+        .filter((t) => t.type === 'income')
+        .reduce((s, t) => s + (t.amount_in_base_currency ?? t.amount ?? 0), 0);
+      const expense = dayTxs
+        .filter((t) => t.type === 'expense')
+        .reduce((s, t) => s + (t.amount_in_base_currency ?? t.amount ?? 0), 0);
+      return { label, income, expense };
+    });
+  } else if (periodIndex === 1) {
+    // Ay: 4 weeks
+    const weeks = ['1.Hafta', '2.Hafta', '3.Hafta', '4.Hafta'];
+    dualBarData = weeks.map((label, idx) => {
+      const weekTxs = filteredTransactions.filter((t) => {
+        const dateNum = new Date(t.date).getDate();
+        const wIdx = Math.min(Math.floor((dateNum - 1) / 7), 3);
+        return wIdx === idx;
+      });
+      const income = weekTxs
+        .filter((t) => t.type === 'income')
+        .reduce((s, t) => s + (t.amount_in_base_currency ?? t.amount ?? 0), 0);
+      const expense = weekTxs
+        .filter((t) => t.type === 'expense')
+        .reduce((s, t) => s + (t.amount_in_base_currency ?? t.amount ?? 0), 0);
+      return { label, income, expense };
+    });
+  } else {
+    // Yıl: 4 quarters or last 6 months
+    const months = ['Oca', 'Nis', 'Tem', 'Ekm'];
+    dualBarData = months.map((label, idx) => {
+      const quarterMonths = [idx * 3, idx * 3 + 1, idx * 3 + 2];
+      const qTxs = filteredTransactions.filter((t) => {
+        const m = new Date(t.date).getMonth();
+        return quarterMonths.includes(m);
+      });
+      const income = qTxs
+        .filter((t) => t.type === 'income')
+        .reduce((s, t) => s + (t.amount_in_base_currency ?? t.amount ?? 0), 0);
+      const expense = qTxs
+        .filter((t) => t.type === 'expense')
+        .reduce((s, t) => s + (t.amount_in_base_currency ?? t.amount ?? 0), 0);
+      return { label, income, expense };
+    });
+  }
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -54,7 +132,7 @@ export default function StatisticsScreen({ navigation }) {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Period Selector */}
         <SegmentedControl
-          values={periods}
+          values={PERIODS}
           selectedIndex={periodIndex}
           onChange={setPeriodIndex}
           style={styles.segmentedControl}
@@ -76,8 +154,8 @@ export default function StatisticsScreen({ navigation }) {
             <GaugeChart
               size={210}
               strokeWidth={16}
-              percentage={75}
-              centerLabel={periods[periodIndex]}
+              percentage={totalExpenseTRY > 0 ? 75 : 0}
+              centerLabel={PERIODS[periodIndex]}
               centerValue={formatCurrency(totalExpenseTRY, 'TRY')}
               segments={gaugeSegments}
             />
@@ -140,7 +218,7 @@ export default function StatisticsScreen({ navigation }) {
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Nakit Akışı</Text>
         </View>
         <Card style={styles.cashFlowCard}>
-          <DualBarChart height={160} />
+          <DualBarChart data={dualBarData} height={160} />
         </Card>
       </ScrollView>
     </SafeAreaView>
@@ -268,3 +346,4 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
 });
+

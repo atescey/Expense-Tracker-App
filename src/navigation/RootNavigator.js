@@ -8,6 +8,9 @@ import OnboardingScreen from '../screens/Onboarding/OnboardingScreen';
 import AddTransactionScreen from '../screens/AddTransaction/AddTransactionScreen';
 import BackupScreen from '../screens/Backup/BackupScreen';
 import CategoriesScreen from '../screens/Categories/CategoriesScreen';
+import ProfileScreen from '../screens/Settings/ProfileScreen';
+import NotificationsScreen from '../screens/Settings/NotificationsScreen';
+import SecurityScreen from '../screens/Settings/SecurityScreen';
 import { useColors } from '../theme/useColors';
 
 const Stack = createNativeStackNavigator();
@@ -50,8 +53,10 @@ export default function RootNavigator() {
       <Stack.Screen name="MainTabs" component={MainTabNavigator} />
       <Stack.Screen name="Backup" component={BackupScreen} />
       <Stack.Screen name="Categories" component={CategoriesScreen} />
+      <Stack.Screen name="Profile" component={ProfileScreen} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      <Stack.Screen name="Security" component={SecurityScreen} />
 
-      {/* AddTransaction as a Bottom Sheet Modal */}
       <Stack.Screen
         name="AddTransaction"
         component={AddTransactionScreen}
@@ -60,6 +65,8 @@ export default function RootNavigator() {
           animation: 'slide_from_bottom',
         }}
       />
+
     </Stack.Navigator>
   );
 }
+

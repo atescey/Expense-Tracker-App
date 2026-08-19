@@ -22,21 +22,20 @@ export async function getDB() {
       const sql = CREATE_TABLES_SQL || createTables;
       await db.execAsync(sql);
 
-      // Migrations for missing columns if table existed prior to schema update
       try {
         await db.execAsync(`
           ALTER TABLE transactions ADD COLUMN amount_in_base_currency REAL;
         `);
-      } catch (e) {
-        // Column already exists
-      }
+      } catch (e) {}
       try {
         await db.execAsync(`
-          ALTER TABLE transactions ADD COLUMN exchange_rate REAL DEFAULT 1.0;
+          CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT
+          );
         `);
-      } catch (e) {
-        // Column already exists
-      }
+      } catch (e) {}
+
 
       await seedDefaultCategoriesIfEmpty(db);
 
@@ -50,6 +49,29 @@ export async function getDB() {
   })();
 
   return initPromise;
+}
+
+export async function getSetting(key) {
+  try {
+    const db = await getDB();
+    const row = await db.getFirstAsync("SELECT value FROM app_settings WHERE key = ?", [key]);
+    return row ? row.value : null;
+  } catch (e) {
+    console.error("getSetting error:", e);
+    return null;
+  }
+}
+
+export async function setSetting(key, value) {
+  try {
+    const db = await getDB();
+    const strVal = value === null || value === undefined ? "" : String(value);
+    await db.runAsync("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", [key, strVal]);
+    return true;
+  } catch (e) {
+    console.error("setSetting error:", e);
+    return false;
+  }
 }
 
 async function seedDefaultCategoriesIfEmpty(db) {
@@ -76,3 +98,4 @@ async function seedDefaultCategoriesIfEmpty(db) {
 export const getDatabase = getDB;
 export const initDatabase = getDB;
 export default getDB;
+

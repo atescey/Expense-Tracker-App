@@ -20,11 +20,28 @@ export function formatDate(timestamp) {
   }).format(new Date(timestamp));
 }
 
+export function formatDateRelative(timestamp) {
+  const d = new Date(timestamp);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  if (d.toDateString() === today.toDateString()) {
+    return "BUGÜN";
+  } else if (d.toDateString() === yesterday.toDateString()) {
+    return "DÜN";
+  }
+
+  const formatted = formatDate(timestamp);
+  return formatted.toUpperCase();
+}
+
 export function groupTransactionsByDate(transactions) {
   return transactions.reduce((groups, tx) => {
-    const dateKey = formatDate(tx.date);
+    const dateKey = formatDateRelative(tx.date);
     if (!groups[dateKey]) groups[dateKey] = [];
     groups[dateKey].push(tx);
     return groups;
   }, {});
 }
+

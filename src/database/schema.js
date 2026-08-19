@@ -2,7 +2,7 @@ export const createTables = `
   CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    type TEXT NOT NULL, -- 'income' veya 'expense'
+    type TEXT NOT NULL,
     icon TEXT,
     color TEXT,
     monthly_limit REAL DEFAULT 0
@@ -20,12 +20,18 @@ export const createTables = `
     currency TEXT NOT NULL DEFAULT 'TRY',
     amount_in_base_currency REAL,
     exchange_rate REAL DEFAULT 1.0,
-    type TEXT NOT NULL, -- 'income' veya 'expense'
+    type TEXT NOT NULL,
     category_id INTEGER,
     date TEXT NOT NULL,
     note TEXT,
     FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE SET NULL
   );
+
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT
+  );
 `;
+
 
 export const CREATE_TABLES_SQL = createTables;

@@ -24,9 +24,8 @@ export default function SecurityScreen({ navigation }) {
   const [pinEnabled, setPinEnabled] = useState(false);
   const [storedPinHash, setStoredPinHash] = useState('');
 
-  // Pin setup/verification modal state
   const [pinModalVisible, setPinModalVisible] = useState(false);
-  const [pinMode, setPinMode] = useState('CREATE_STEP_1'); // 'CREATE_STEP_1' | 'CREATE_STEP_2' | 'DISABLE_VERIFY'
+  const [pinMode, setPinMode] = useState('CREATE_STEP_1');
   const [enteredPin1, setEnteredPin1] = useState('');
   const [currentPinInput, setCurrentPinInput] = useState('');
 
@@ -89,13 +88,11 @@ export default function SecurityScreen({ navigation }) {
 
   const handlePinToggle = async (val) => {
     if (val) {
-      // Start PIN creation
       setEnteredPin1('');
       setCurrentPinInput('');
       setPinMode('CREATE_STEP_1');
       setPinModalVisible(true);
     } else {
-      // Start PIN disable verification
       setCurrentPinInput('');
       setPinMode('DISABLE_VERIFY');
       setPinModalVisible(true);
@@ -162,7 +159,6 @@ export default function SecurityScreen({ navigation }) {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Info Banner */}
         <View style={[styles.infoBanner, { backgroundColor: colors.primaryMuted }]}>
           <Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />
           <Text style={[styles.infoText, { color: colors.primary }]}>
@@ -170,9 +166,7 @@ export default function SecurityScreen({ navigation }) {
           </Text>
         </View>
 
-        {/* Security Options Card */}
         <Card style={styles.card}>
-          {/* Face ID / Fingerprint */}
           <View style={styles.settingRow}>
             <View style={[styles.iconCircle, { backgroundColor: colors.primaryMuted }]}>
               <Ionicons name="scan-outline" size={20} color={colors.primary} />
@@ -193,7 +187,6 @@ export default function SecurityScreen({ navigation }) {
 
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
 
-          {/* PIN Lock */}
           <View style={styles.settingRow}>
             <View style={[styles.iconCircle, { backgroundColor: colors.primaryMuted }]}>
               <Ionicons name="keypad-outline" size={20} color={colors.primary} />
@@ -214,7 +207,6 @@ export default function SecurityScreen({ navigation }) {
         </Card>
       </ScrollView>
 
-      {/* Custom PIN Pad Modal */}
       <Modal
         visible={pinModalVisible}
         animationType="slide"
@@ -237,8 +229,8 @@ export default function SecurityScreen({ navigation }) {
                 : 'Mevcut PIN\'inizi Girin'}
             </Text>
 
-            {/* Dots */}
             <View style={styles.dotsRow}>
+
               {[0, 1, 2, 3].map((idx) => {
                 const filled = currentPinInput.length > idx;
                 return (

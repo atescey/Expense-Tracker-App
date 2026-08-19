@@ -61,7 +61,6 @@ export default function DashboardScreen({ navigation }) {
     }
   };
 
-  // Fetch exchange rate whenever displayCurrency changes
   useEffect(() => {
     let isMounted = true;
     async function updateRate() {
@@ -83,7 +82,6 @@ export default function DashboardScreen({ navigation }) {
         setRates({ ...rates, [displayCurrency]: res.rate });
         setRateWarning(null);
       } else {
-        // Kur çekilemezse (offline ve cache yoksa) TRY'ye geri dön ve uyar
         setRateWarning('Kur alınamadı, TRY gösteriliyor.');
         setDisplayCurrency('TRY');
       }
@@ -95,10 +93,8 @@ export default function DashboardScreen({ navigation }) {
     };
   }, [displayCurrency]);
 
-  // Current rate for displayCurrency
   const activeRate = displayCurrency === 'TRY' ? 1.0 : (rates[displayCurrency] || 1.0);
 
-  // Calculate totals in Base Currency (TRY) using amount_in_base_currency
   const totalIncomeTRY = transactions
     .filter((t) => t.type === 'income')
     .reduce((acc, t) => acc + (t.amount_in_base_currency ?? t.amount ?? 0), 0);
@@ -109,7 +105,6 @@ export default function DashboardScreen({ navigation }) {
 
   const balanceTRY = totalIncomeTRY - totalExpenseTRY;
 
-  // Convert to display currency
   const convertedBalance = balanceTRY * activeRate;
   const convertedIncome = totalIncomeTRY * activeRate;
   const convertedExpense = totalExpenseTRY * activeRate;
@@ -123,7 +118,6 @@ export default function DashboardScreen({ navigation }) {
         subtitle="Hoş geldiniz,"
         rightAction={<CurrencyPicker />}
       />
-
 
       {rateWarning ? (
         <View style={[styles.warningBanner, { backgroundColor: colors.expenseBg }]}>
@@ -145,7 +139,6 @@ export default function DashboardScreen({ navigation }) {
         }
         ListHeaderComponent={
           <>
-            {/* Toplam Bakiye Kartı — Lacivert Fintech Kartı */}
             <View style={[styles.balanceCard, { backgroundColor: colors.primary }]}>
               <View style={styles.cardTopRow}>
                 <View>
@@ -190,7 +183,6 @@ export default function DashboardScreen({ navigation }) {
               </View>
             </View>
 
-            {/* Son İşlemler Başlığı */}
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Son İşlemler</Text>
               <TouchableOpacity onPress={() => navigation.navigate('Transactions')}>
@@ -199,6 +191,7 @@ export default function DashboardScreen({ navigation }) {
             </View>
           </>
         }
+
         renderItem={({ item }) => (
           <TransactionRow
             item={item}

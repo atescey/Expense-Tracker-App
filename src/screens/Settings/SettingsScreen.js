@@ -45,7 +45,6 @@ export default function SettingsScreen({ navigation }) {
       <ScreenHeader variant="brand" title="Ayarlar" />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* HESAP GRUBU */}
         <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>HESAP</Text>
         <Card style={styles.groupCard}>
           <TouchableOpacity
@@ -81,7 +80,6 @@ export default function SettingsScreen({ navigation }) {
           </TouchableOpacity>
         </Card>
 
-        {/* TERCİHLER GRUBU */}
         <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>TERCİHLER</Text>
         <Card style={styles.groupCard}>
           <TouchableOpacity
@@ -118,9 +116,9 @@ export default function SettingsScreen({ navigation }) {
           </View>
         </Card>
 
-        {/* SİSTEM GRUBU */}
         <Text style={[styles.groupTitle, { color: colors.textSecondary }]}>SİSTEM</Text>
         <Card style={styles.groupCard}>
+
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => navigation.navigate('Backup')}
